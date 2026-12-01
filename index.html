@@ -34,12 +34,16 @@ var SALT="UF2+Aqzldqnen5qy8r3Csg==",IV="N3XTAndm6/R8eWOx",IT=600000,DATA="PfaAEP
 var KEY="kn_k1";
 function u8(b){var s=atob(b),a=new Uint8Array(s.length);for(var i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a}
 function b64(a){var s="";for(var i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);return btoa(s)}
-async function abrir(raw){
+async function descifra(raw){
   var k=await crypto.subtle.importKey("raw",raw,"AES-GCM",false,["decrypt"]);
   var pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:u8(IV)},k,u8(DATA));
-  var html=new TextDecoder().decode(pt);
-  document.open();document.write(html);document.close();
+  return new TextDecoder().decode(pt);
 }
+function guarda(raw){
+  try{localStorage.setItem(KEY,b64(raw))}catch(x){}
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(x){}
+}
+function escribe(html){document.open();document.write(html);document.close()}
 async function deriva(pw){
   var m=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveBits"]);
   return new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",salt:u8(SALT),iterations:IT,hash:"SHA-256"},m,256));
@@ -49,18 +53,20 @@ function pedir(){
   var p=document.getElementById("p"),e=document.getElementById("e"),b=document.getElementById("b");
   async function go(){
     e.textContent="";b.disabled=true;b.textContent="Abriendo…";
+    var html;
     try{
       var raw=await deriva(p.value.trim());
-      await abrir(raw);
-      try{localStorage.setItem(KEY,b64(raw))}catch(x){}
-    }catch(x){e.textContent="Contraseña incorrecta, intenta otra vez.";b.disabled=false;b.textContent="Abrir"}
+      html=await descifra(raw);
+      guarda(raw);
+    }catch(x){e.textContent="Contraseña incorrecta, intenta otra vez.";b.disabled=false;b.textContent="Abrir";return}
+    escribe(html);
   }
   b.onclick=go;p.onkeydown=function(ev){if(ev.key==="Enter")go()};
 }
 (async function(){
   if(!(window.crypto&&crypto.subtle)){document.body.textContent="Abre este enlace en Chrome con https://.";return}
   var g=null;try{g=localStorage.getItem(KEY)}catch(x){}
-  if(g){try{await abrir(u8(g));return}catch(x){try{localStorage.removeItem(KEY)}catch(y){}}}
+  if(g){var h2=null;try{h2=await descifra(u8(g))}catch(x){try{localStorage.removeItem(KEY)}catch(y){}}if(h2){guarda(u8(g));escribe(h2);return}}
   pedir();
 })();
 </script></body></html>
